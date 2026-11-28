@@ -138,10 +138,6 @@
       <EnableSegmentHeap>true</EnableSegmentHeap>
     </Manifest>
   </ItemDefinitionGroup>
-<<<<<<< HEAD
-=======
-
->>>>>>> origin/main
   <ItemGroup>
     <ClCompile Include="EnvMap.cpp" />
     <ClCompile Include="main.cpp" />

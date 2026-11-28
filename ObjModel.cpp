@@ -48,14 +48,12 @@ bool isAbsolute(const std::string& p) {
     return (p.size() > 1 && p[1] == ':') || (!p.empty() && p[0] == '/');
 }
 
-// Converte indice do OBJ (base 1, ou negativo = relativo) para base 0. -1 se invalido.
 int resolveIndex(int idx, int count) {
     if (idx > 0) return idx <= count ? idx - 1 : -1;
     if (idx < 0) return count + idx >= 0 ? count + idx : -1;
     return -1;
 }
 
-// "v", "v/vt", "v//vn" ou "v/vt/vn"
 bool parseCorner(const std::string& tok, int nv, int nt, int nn, Corner& c) {
     int idx[3] = {0, 0, 0};
     bool has[3] = {false, false, false};
@@ -99,14 +97,13 @@ void parseMtl(const std::string& file, const std::string& dir, std::vector<ObjMa
         } else if (key == "Kd") {
             sscanf(rest.c_str(), "%f %f %f", &mats[cur].kd[0], &mats[cur].kd[1], &mats[cur].kd[2]);
         } else if (key == "map_Kd") {
-            // ignora opcoes do tipo "-s 1 1 1": fica com o ultimo token se comecar com '-'
             if (!rest.empty() && rest[0] == '-') {
                 size_t last = rest.find_last_of(" \t");
                 if (last != std::string::npos) rest = trim(rest.substr(last));
             }
             rest = fixSlashes(rest);
             std::string full = isAbsolute(rest) ? rest : dir + rest;
-            if (!fileExists(full)) full = dir + baseOf(rest);  // tenta so o nome na pasta do OBJ
+            if (!fileExists(full)) full = dir + baseOf(rest);
             mats[cur].mapKdPath = full;
         }
     }
@@ -123,7 +120,6 @@ void cross(const float* a, const float* b, float* o) {
     o[2] = a[0] * b[1] - a[1] * b[0];
 }
 
-// normaliza; retorna false se o vetor e (quase) nulo
 bool normalize(float* v) {
     float l = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     if (l < 1e-12f) return false;
@@ -131,7 +127,7 @@ bool normalize(float* v) {
     return true;
 }
 
-} // namespace
+}
 
 ObjModel::ObjModel() { clear(); }
 
@@ -179,7 +175,7 @@ bool ObjModel::load(const std::string& filePath, std::string& error) {
                 }
                 poly.push_back(c);
             }
-            for (size_t i = 1; i + 1 < poly.size(); ++i) {  // triangulacao em leque
+            for (size_t i = 1; i + 1 < poly.size(); ++i) {
                 Tri t;
                 t.c[0] = poly[0]; t.c[1] = poly[i]; t.c[2] = poly[i + 1];
                 t.mat = curMat;
@@ -198,7 +194,6 @@ bool ObjModel::load(const std::string& filePath, std::string& error) {
 
     if (V.empty() || tris.empty()) { error = "o arquivo nao tem vertices/faces validos"; return false; }
 
-    // faces sem usemtl -> material padrao
     bool needDefault = false;
     for (size_t i = 0; i < tris.size(); ++i) if (tris[i].mat < 0) { needDefault = true; break; }
     if (needDefault) {
@@ -213,7 +208,6 @@ bool ObjModel::load(const std::string& filePath, std::string& error) {
     hasFileUV = !T.empty();
     hasFileNormals = !N.empty();
 
-    // caixa envolvente dos vertices usados -> centraliza e escala para caber em [-1,1]
     float mn[3] = {1e30f, 1e30f, 1e30f}, mx[3] = {-1e30f, -1e30f, -1e30f};
     for (size_t i = 0; i < tris.size(); ++i)
         for (int k = 0; k < 3; ++k) {
@@ -224,7 +218,6 @@ bool ObjModel::load(const std::string& filePath, std::string& error) {
     for (int a = 0; a < 3; ++a) { ctr[a] = 0.5f * (mn[a] + mx[a]); if (mx[a] - mn[a] > ext) ext = mx[a] - mn[a]; }
     float scale = ext > 1e-12f ? 2.0f / ext : 1.0f;
 
-    // normais por vertice calculadas (usadas quando o arquivo nao tem vn)
     std::vector<float> VN(V.size(), 0.0f);
     for (size_t i = 0; i < tris.size(); ++i) {
         const float* p0 = &V[tris[i].c[0].v * 3];
@@ -233,7 +226,7 @@ bool ObjModel::load(const std::string& filePath, std::string& error) {
         float e1[3] = {p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]};
         float e2[3] = {p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]};
         float fn[3];
-        cross(e1, e2, fn);  // comprimento proporcional a area
+        cross(e1, e2, fn);
         for (int k = 0; k < 3; ++k)
             for (int a = 0; a < 3; ++a) VN[tris[i].c[k].v * 3 + a] += fn[a];
     }
@@ -241,7 +234,6 @@ bool ObjModel::load(const std::string& filePath, std::string& error) {
         if (!normalize(&VN[i])) { VN[i] = 0; VN[i + 1] = 1; VN[i + 2] = 0; }
     }
 
-    // agrupa triangulos por material
     std::vector<std::vector<int> > bucket(materials.size());
     for (size_t i = 0; i < tris.size(); ++i) bucket[tris[i].mat].push_back((int)i);
 
@@ -282,7 +274,6 @@ bool ObjModel::load(const std::string& filePath, std::string& error) {
                 if (c.t >= 0) {
                     uv.push_back(T[c.t * 2]); uv.push_back(T[c.t * 2 + 1]);
                 } else {
-                    // UV automatica (mapeamento esferico em torno do centro)
                     float len = std::sqrt(p[k][0] * p[k][0] + p[k][1] * p[k][1] + p[k][2] * p[k][2]);
                     float u = 0.5f + std::atan2(p[k][2], p[k][0]) / (2.0f * kPi);
                     float v = len > 1e-12f ? 0.5f + std::asin(p[k][1] / len) / kPi : 0.5f;

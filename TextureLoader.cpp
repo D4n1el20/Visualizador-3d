@@ -1,7 +1,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
 #include <algorithm>
-namespace Gdiplus { using std::min; using std::max; }  // gdiplus.h espera min/max
+namespace Gdiplus { using std::min; using std::max; }
 #include <gdiplus.h>
 #include <GL/gl.h>
 #include <GL/glu.h>
@@ -37,7 +37,7 @@ bool loadImageRGBA(const std::string& path, int& w, int& h, std::vector<unsigned
     MultiByteToWideChar(CP_ACP, 0, p.c_str(), -1, &wp[0], n);
 
     bool ok = false;
-    {   // o Bitmap precisa ser destruido antes do GdiplusShutdown
+    {
         Gdiplus::Bitmap bmp(&wp[0], FALSE);
         if (bmp.GetLastStatus() != Gdiplus::Ok) {
             err = "nao foi possivel abrir a imagem (formato nao suportado ou arquivo inexistente)";
@@ -52,12 +52,12 @@ bool loadImageRGBA(const std::string& path, int& w, int& h, std::vector<unsigned
                 rgba.assign((size_t)w * h * 4, 255);
                 for (int y = 0; y < h; ++y) {
                     const unsigned char* src = (const unsigned char*)bd.Scan0 + (ptrdiff_t)y * bd.Stride;
-                    unsigned char* dst = &rgba[(size_t)(h - 1 - y) * w * 4];  // inverte: GDI+ comeca pelo topo
+                    unsigned char* dst = &rgba[(size_t)(h - 1 - y) * w * 4];
                     for (int x = 0; x < w; ++x) {
-                        dst[4 * x + 0] = src[4 * x + 2];  // R
-                        dst[4 * x + 1] = src[4 * x + 1];  // G
-                        dst[4 * x + 2] = src[4 * x + 0];  // B
-                        dst[4 * x + 3] = src[4 * x + 3];  // A
+                        dst[4 * x + 0] = src[4 * x + 2];
+                        dst[4 * x + 1] = src[4 * x + 1];
+                        dst[4 * x + 2] = src[4 * x + 0];
+                        dst[4 * x + 3] = src[4 * x + 3];
                     }
                 }
                 bmp.UnlockBits(&bd);

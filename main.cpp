@@ -1,4 +1,3 @@
-// Trabalho 2 - Computacao Grafica: visualizador 3D (C++ / OpenGL / GLUT / GLUI)
 #define _CRT_SECURE_NO_WARNINGS
 #define NOMINMAX
 #include <windows.h>
@@ -16,7 +15,6 @@
 
 #pragma comment(lib, "comdlg32.lib")
 
-// Constantes do OpenGL 1.2 que o gl.h do Windows (1.1) nao declara
 #ifndef GL_LIGHT_MODEL_COLOR_CONTROL
 #define GL_LIGHT_MODEL_COLOR_CONTROL 0x81F8
 #endif
@@ -24,7 +22,6 @@
 #define GL_SEPARATE_SPECULAR_COLOR 0x81FA
 #endif
 
-// ---------------------------------------------------------------- estado
 static int mainWin = 0;
 static GLUI* glui = NULL;
 static GLUI_StaticText* stInfo = NULL;
@@ -33,19 +30,18 @@ static GLUI_StaticText* stTex = NULL;
 static GLUI_StaticText* stStatus = NULL;
 
 static ObjModel model;
-static unsigned int customTex = 0;   // textura escolhida pelo usuario (0 = usar a do .mtl)
-static unsigned int envTex = 0;      // sphere map procedural
+static unsigned int customTex = 0;
+static unsigned int envTex = 0;
 
-// controles (variaveis "vivas" do GLUI)
 static int   lightingOn = 1;
 static float lightPos[3] = { 3.0f, 4.0f, 5.0f };
-static int   shadeMode = 1;          // 0 = Flat, 1 = Smooth (Gouraud)
-static int   opacityPct = 100;       // 0..100
-static int   seeInterior = 0;        // transparencia mostrando as faces de tras
-static int   shininess = 40;         // 0..128
-static int   specPct = 80;           // intensidade do brilho especular
-static int   surfaceMode = 0;        // 0 = textura, 1 = monocromatico, 2 = so reflexao
-static int   envOverlay = 0;         // soma reflexao de ambiente nos modos 0 e 1
+static int   shadeMode = 1;
+static int   opacityPct = 100;
+static int   seeInterior = 0;
+static int   shininess = 40;
+static int   specPct = 80;
+static int   surfaceMode = 0;
+static int   envOverlay = 0;
 static int   envPct = 40;
 static float monoColor[3] = { 0.75f, 0.75f, 0.80f };
 static float rotX = 15.0f, rotY = -30.0f, camDist = 4.5f;
@@ -54,7 +50,6 @@ static int lastX = 0, lastY = 0, dragButton = -1;
 
 enum { ID_REDRAW = 1, ID_LOADOBJ, ID_LOADTEX, ID_ORIGTEX, ID_RESETCAM, ID_RESETLIGHT, ID_QUIT };
 
-// ---------------------------------------------------------------- utilitarios
 static void redraw() {
     glutSetWindow(mainWin);
     glutPostRedisplay();
@@ -76,7 +71,6 @@ static bool fileExists(const std::string& p) {
     return true;
 }
 
-// Janela padrao do Windows para escolher arquivo
 static bool openFileDialog(const char* filter, const char* title, std::string& out) {
     char buf[MAX_PATH] = "";
     OPENFILENAMEA ofn;
@@ -116,7 +110,7 @@ static void freeModelTextures() {
 }
 
 static bool loadModelFile(const std::string& path) {
-    glutSetWindow(mainWin);  // contexto OpenGL da janela principal
+    glutSetWindow(mainWin);
     ObjModel m;
     std::string err;
     if (!m.load(path, err)) {
@@ -148,7 +142,6 @@ static void loadCustomTexture(const std::string& path) {
     setStatus("Textura carregada: " + baseName(path));
 }
 
-// ---------------------------------------------------------------- desenho
 static void bindArrays(bool useUV) {
     glEnableClientState(GL_VERTEX_ARRAY);
     glVertexPointer(3, GL_FLOAT, 0, &model.pos[0]);
@@ -181,12 +174,11 @@ static void setEnvTexGen(bool on) {
     }
 }
 
-// Passo principal: textura, cor unica ou apenas reflexao
 static void drawBasePass(float alpha) {
     if (model.pos.empty()) return;
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 
-    if (surfaceMode == 2) {                         // reflexao de ambiente (Sphere Map)
+    if (surfaceMode == 2) {
         bindArrays(false);
         setEnvTexGen(true);
         glEnable(GL_TEXTURE_2D);
@@ -195,13 +187,13 @@ static void drawBasePass(float alpha) {
         glDrawArrays(GL_TRIANGLES, 0, model.vertexCount());
         setEnvTexGen(false);
     }
-    else if (surfaceMode == 1) {                  // monocromatico
+    else if (surfaceMode == 1) {
         bindArrays(false);
         glDisable(GL_TEXTURE_2D);
         glColor4f(monoColor[0], monoColor[1], monoColor[2], alpha);
         glDrawArrays(GL_TRIANGLES, 0, model.vertexCount());
     }
-    else {                                        // texturizado
+    else {
         bindArrays(true);
         for (size_t i = 0; i < model.parts.size(); ++i) {
             const ObjPart& p = model.parts[i];
@@ -222,7 +214,6 @@ static void drawBasePass(float alpha) {
     glDisable(GL_TEXTURE_2D);
 }
 
-// Segundo passo: soma a reflexao de ambiente por cima da superficie
 static void drawEnvOverlay(float alpha) {
     if (model.pos.empty()) return;
     glDisable(GL_LIGHTING);
@@ -262,18 +253,15 @@ static void display() {
     glLoadIdentity();
     gluLookAt(0, 0, camDist, 0, 0, 0, 0, 1, 0);
 
-    // luz fixa no mundo (o modelo e que gira)
     float lp[4] = { lightPos[0], lightPos[1], lightPos[2], 1.0f };
     glLightfv(GL_LIGHT0, GL_POSITION, lp);
     applyLighting();
 
-    // material especular (modelo de Phong)
     float spec = specPct / 100.0f;
     float ms[4] = { spec, spec, spec, 1.0f };
     glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, ms);
     glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, (float)shininess);
 
-    // marcador da luz (opaco, sem iluminacao)
     glDisable(GL_LIGHTING);
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_BLEND);
@@ -284,7 +272,6 @@ static void display() {
     glPopMatrix();
     applyLighting();
 
-    // modelo
     glPushMatrix();
     glRotatef(rotX, 1, 0, 0);
     glRotatef(rotY, 0, 1, 0);
@@ -299,8 +286,6 @@ static void display() {
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         if (!seeInterior && !model.pos.empty()) {
-            // 1) preenche so o depth buffer; 2) desenha a cor onde a profundidade coincide:
-            //    sobra apenas a camada mais proxima, sem faces misturadas em ordem errada
             glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
             glDepthMask(GL_TRUE);
             glDisable(GL_LIGHTING);
@@ -316,8 +301,6 @@ static void display() {
             glDepthMask(GL_TRUE);
         }
         else {
-            // transparencia completa: faces de tras primeiro, depois as da frente;
-            // nao escreve no depth buffer, mas ainda testa contra o que ja foi desenhado
             glDepthMask(GL_FALSE);
             glEnable(GL_CULL_FACE);
             glCullFace(GL_FRONT);
@@ -336,18 +319,17 @@ static void display() {
 
 static void reshape(int, int) {
     int tx, ty, tw, th;
-    GLUI_Master.get_viewport_area(&tx, &ty, &tw, &th);  // area livre ao lado do painel GLUI
+    GLUI_Master.get_viewport_area(&tx, &ty, &tw, &th);
     if (tw < 1) tw = 1;
     if (th < 1) th = 1;
     glViewport(tx, ty, tw, th);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    gluPerspective(45.0, (double)tw / (double)th, 0.1, 100.0);  // aspect ratio preservado
+    gluPerspective(45.0, (double)tw / (double)th, 0.1, 100.0);
     glMatrixMode(GL_MODELVIEW);
     glutPostRedisplay();
 }
 
-// ---------------------------------------------------------------- entrada
 static void keyboard(unsigned char key, int, int) {
     if (key == 27) exit(0);
 }
@@ -358,7 +340,7 @@ static void clampCam() {
 }
 
 static void mouse(int button, int state, int x, int y) {
-    if (button == 3 || button == 4) {  // roda do mouse (freeglut)
+    if (button == 3 || button == 4) {
         if (state == GLUT_DOWN) {
             camDist += (button == 3) ? -0.3f : 0.3f;
             clampCam();
@@ -428,14 +410,12 @@ static void onControl(int id) {
     redraw();
 }
 
-// Slider horizontal (inteiro) do GLUI
 static GLUI_Scrollbar* addSlider(GLUI_Panel* parent, const char* name, int* var, int lo, int hi) {
     GLUI_Scrollbar* sb = new GLUI_Scrollbar(parent, name, GLUI_SCROLL_HORIZONTAL, var, ID_REDRAW, onControl);
     sb->set_int_limits(lo, hi);
     return sb;
 }
 
-// ---------------------------------------------------------------- interface
 static void buildInterface() {
     glui = GLUI_Master.create_glui_subwindow(mainWin, GLUI_SUBWINDOW_RIGHT);
 
@@ -496,7 +476,6 @@ static void buildInterface() {
     glui->add_button("Sair", ID_QUIT, onControl);
 }
 
-// Procura o modelo padrao em locais relativos (funciona rodando pelo VS ou pelo .exe)
 static std::string findDefaultModel() {
     char exe[MAX_PATH];
     std::string exeDir;
@@ -519,7 +498,7 @@ static std::string findDefaultModel() {
 int main(int argc, char** argv) {
     glutInit(&argc, argv);
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGB | GLUT_DEPTH);
-    glutInitWindowSize(960, 720);  // area 3D (sem o painel) fica acima de 600x600
+    glutInitWindowSize(960, 720);
     glutInitWindowPosition(80, 60);
     mainWin = glutCreateWindow("Trabalho 2 - Visualizador 3D (BB-8)");
 
@@ -528,15 +507,14 @@ int main(int argc, char** argv) {
     GLUI_Master.set_glutKeyboardFunc(keyboard);
     GLUI_Master.set_glutMouseFunc(mouse);
     glutMotionFunc(motion);
-    GLUI_Master.set_glutIdleFunc(NULL);  // redesenha so quando algo muda
+    GLUI_Master.set_glutIdleFunc(NULL);
 
-    // estado fixo do OpenGL
     float amb[4] = { 0.18f, 0.18f, 0.18f, 1.0f };
     float la[4] = { 0.15f, 0.15f, 0.15f, 1.0f }, ld[4] = { 1, 1, 1, 1 }, ls[4] = { 1, 1, 1, 1 };
     glLightModelfv(GL_LIGHT_MODEL_AMBIENT, amb);
     glLightModeli(GL_LIGHT_MODEL_LOCAL_VIEWER, GL_TRUE);
-    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, GL_TRUE);                              // faces de tras tambem iluminadas
-    glLightModeli(GL_LIGHT_MODEL_COLOR_CONTROL, GL_SEPARATE_SPECULAR_COLOR);      // brilho nao e apagado pela textura
+    glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, GL_TRUE);
+    glLightModeli(GL_LIGHT_MODEL_COLOR_CONTROL, GL_SEPARATE_SPECULAR_COLOR);
     glLightfv(GL_LIGHT0, GL_AMBIENT, la);
     glLightfv(GL_LIGHT0, GL_DIFFUSE, ld);
     glLightfv(GL_LIGHT0, GL_SPECULAR, ls);
