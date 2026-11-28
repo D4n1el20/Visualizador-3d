@@ -38,6 +38,7 @@ static float lightPos[3] = { 3.0f, 4.0f, 5.0f };
 static int   shadeMode = 1;
 static int   opacityPct = 100;
 static int   seeInterior = 0;
+static int   wireframe = 0;
 static int   shininess = 40;
 static int   specPct = 80;
 static int   surfaceMode = 0;
@@ -275,6 +276,7 @@ static void display() {
     glPushMatrix();
     glRotatef(rotX, 1, 0, 0);
     glRotatef(rotY, 0, 1, 0);
+    glPolygonMode(GL_FRONT_AND_BACK, wireframe ? GL_LINE : GL_FILL);
 
     float a = opacityPct / 100.0f;
     if (a >= 0.999f) {
@@ -312,6 +314,7 @@ static void display() {
         }
         glDisable(GL_BLEND);
     }
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     glPopMatrix();
 
     glutSwapBuffers();
@@ -332,6 +335,7 @@ static void reshape(int, int) {
 
 static void keyboard(unsigned char key, int, int) {
     if (key == 27) exit(0);
+    if (key == 'w' || key == 'W') { wireframe = !wireframe; glutPostRedisplay(); }
 }
 
 static void clampCam() {
